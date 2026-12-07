@@ -2,6 +2,8 @@
 
 ## Corporate Identity Number
 
+Section 7(3) of the Companies Act, 2013 provides for the Registrar to allot the CIN on incorporation. [India Code, Companies Act](https://www.indiacode.nic.in/bitstream/123456789/15198/1/the_companies_act%2C_2013_no._18_of_2013_date_29.08.2013.pdf#page=27)
+
 The Reserve Bank of India describes the six fields of the MCA21 identifier. The Ministry of Statistics and Programme Implementation's ASI manual publishes the field widths, classification examples, and NIC-2004 basis. [RBI report, section VII.42](https://rbi.org.in/SCRIPTS/PublicationReportDetails.aspx?FromDate=3%2F18%2F2009&SECID=21&SUBSECID=0) · [MoSPI ASI instructions](https://www.mospi.gov.in/sites/default/files/publication_reports/instruction_for_filling_part-I-II_ASI_Schd16-17.pdf#page=4)
 
 | Positions | Field                                      | Application rule                                                                                                                                                 |
@@ -16,6 +18,8 @@ The Reserve Bank of India describes the six fields of the MCA21 identifier. The 
 The two-letter labels are drawn from reported CIN usage and preserve historical codes even after a rename or reorganisation. Listing and classification labels follow published examples. The mappings are interpretive rather than exhaustive. An unknown alphabetic segment can be structurally valid while its meaning still requires verification. [Historical CIN breakdown](https://groups.google.com/g/cschennai/c/IJXKiKugJII) · [Current and historical code comparison](https://legaljini.com/tools/cin-search/) · [Classification cross-check](https://www.dailytools.in/india-utilities/cin-decoder)
 
 ## Limited Liability Partnership Identification Number
+
+Section 12 of the Limited Liability Partnership Act, 2008 covers registration and the Registrar's certificate of incorporation. [India Code, LLP Act](https://www.indiacode.nic.in/bitstream/123456789/2023/1/A2009-06.pdf#page=9)
 
 MCA's registered LLP list gives examples of a three-letter series, a plain ASCII hyphen, and four digits. The entire value identifies the LLP. The checker displays “Not encoded in LLPIN” for listing, industry, state, and incorporation year. FLLPIN and FCRN identify other registry categories outside the supplied assignment. [MCA list of LLPs registered during 2011](https://www.mca.gov.in/Ministry/pdf/List%20of%20LLPs-2011.pdf#page=20) · [MCA Form 3 FAQ, entity identifiers](https://www.mca.gov.in/content/dam/mca/pdf/Revised-Filing-Steps-and-FAQs-of-Form-3-LLP-20230607.pdf#page=3)
 

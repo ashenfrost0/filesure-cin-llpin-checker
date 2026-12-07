@@ -89,6 +89,10 @@ function decodeLlpin(row: ValidationResult) {
     companyType: 'Limited liability partnership',
     registration: missing,
   };
+  if (/^[A-Z]{3}[0-9]{4}$/.test(id)) {
+    errors.push('Insert a plain hyphen after the first three letters (AAA-0000).');
+    return;
+  }
   if (id.length !== 8)
     errors.push('LLPIN must contain exactly eight characters, in the form AAA-0000.');
   if (!/^[A-Z]{3}$/.test(id.slice(0, 3)))

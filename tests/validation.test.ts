@@ -71,13 +71,14 @@ describe('format validation with synthetic identifiers', () => {
         registration: 'ABC-0012',
       },
     });
-    expect(validate('ABC0012').errors).toContainEqual(expect.stringContaining('hyphen'));
+    expect(validate('ABC0012').errors).toEqual([expect.stringContaining('hyphen')]);
     expect(validate('ABC1-012').errors).toContainEqual(expect.stringContaining('hyphen'));
     expect(validate('AB1-012X').errors).toEqual([
       expect.stringContaining('three letters'),
       expect.stringContaining('four digits'),
     ]);
     expect(validate('ABC--012').errors).toContainEqual(expect.stringContaining('exactly one'));
+    expect(validate('ABC-012').errors).toContainEqual(expect.stringContaining('exactly eight'));
   });
   it('keeps original input and detects duplicates across newline styles', () => {
     const input = make() + '\r\n\n aBc-0123 \rABC-0123';

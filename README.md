@@ -45,6 +45,7 @@ Use **Settings → Pages → Source → GitHub Actions** in the public repositor
 
 ## Research and quality
 
+- [Desktop screenshot](docs/screenshots/desktop.png) and [mobile screenshot](docs/screenshots/mobile.png)
 - [Validation rules and research](docs/validation.md)
 - [Security, accessibility, and test approach](docs/quality.md)
 

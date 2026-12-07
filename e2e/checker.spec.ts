@@ -66,6 +66,32 @@ test('validates 500 identifiers and paginates', async ({ page }) => {
   await expect(page.getByText('21–40 of 500')).toBeVisible();
 });
 
+test('keyboard navigation and checking do not send identifier data', async ({ page }) => {
+  const requests: string[] = [];
+  const origin = new URL(page.url()).origin;
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    const isStaticAsset =
+      url.pathname.endsWith('/checker.svg') ||
+      /\/assets\/geist-[a-z-]+-wght-normal-[\w-]+\.woff2$/.test(url.pathname);
+    if (url.origin !== origin || url.search || request.method() !== 'GET' || !isStaticAsset) {
+      requests.push(request.url());
+    }
+  });
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to identifiers' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('CINs and LLPINs')).toBeFocused();
+  await page.keyboard.insertText('AAA-0123');
+  await page.getByRole('button', { name: 'Validate', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Valid format', { exact: true })).toBeVisible();
+  await page.getByLabel('Details for line 1').focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Limited liability partnership', { exact: true })).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
 for (const width of [320, 375, 768, 1024, 1440, 1920]) {
   test('responsive layout at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
