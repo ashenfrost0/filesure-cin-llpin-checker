@@ -1,6 +1,21 @@
 # FileSure CIN & LLPIN Checker
 
+[![Check and deploy](https://github.com/ashenfrost0/filesure-cin-llpin-checker/actions/workflows/check-and-deploy.yml/badge.svg?branch=main)](https://github.com/ashenfrost0/filesure-cin-llpin-checker/actions/workflows/check-and-deploy.yml)
+
+[Open the live checker](https://ashenfrost0.github.io/filesure-cin-llpin-checker/)
+
 An internship assignment demonstration for checking and decoding Indian corporate identifiers. Enter one CIN or LLPIN per line. The checker runs in your browser and works without an account, API key, or backend.
+
+Results show the entity type, listing indicator, state, incorporation year and company classification directly. An amber **Verify codes** status flags a structurally valid CIN with unfamiliar codes. LLPINs contain a letter series and serial digits. Use the supplied assignment examples `L17110MH1973PLC019786` and `AAA-1234` to explore the format guide.
+
+## Data flow
+
+```mermaid
+flowchart LR
+  Input["Paste or local file"] --> Validator["TypeScript validator"]
+  Validator --> Results["React results and code warnings"]
+  Results --> Export["Full-batch CSV and JSON"]
+```
 
 ## Run locally
 
@@ -48,5 +63,6 @@ Use **Settings → Pages → Source → GitHub Actions** in the public repositor
 - [Desktop screenshot](docs/screenshots/desktop.png) and [mobile screenshot](docs/screenshots/mobile.png)
 - [Validation rules and research](docs/validation.md)
 - [Security, accessibility, and test approach](docs/quality.md)
+- [Architecture](docs/architecture.md) · [Testing](docs/testing.md) · [Assignment requirements](docs/requirement-traceability.md) · [Known limitations](docs/limitations.md)
 
 Format validation checks what the supplied identifier encodes. Verify existence, current status and changes in [MCA master data](https://www.mca.gov.in/content/mca/global/en/mca/master-data/MDS.html).

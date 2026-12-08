@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Clipboard,
-  Copy,
   Download,
   FileCheck2,
   FileUp,
@@ -12,71 +11,20 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import FormatGuide from './components/FormatGuide';
+import ResultsTable, { MCA_MASTER_DATA } from './components/ResultsTable';
 import { exportCsv, exportReport, importIdentifiers } from './io';
 import {
   countIdentifiers,
   MAX_INPUT_LENGTH,
+  summarizeResults,
   validateBatch,
   type ValidationResult,
 } from './validation';
 
 const sample =
-  'L17110MH1973PLC019001\nU62010KA2021PTC123456\nAAB-2048\nAAA2048\n u62010ka2021ptc123456 ';
+  'L17110MH1973PLC019786\nU62010KA2021PTC123456\nAAA-1234\nAAA2048\n u62010ka2021ptc123456 \nU62010ZZ2021XYZ123456';
 const pageSize = 20;
-const fields = [
-  ['Listing status', 'listing'],
-  ['Industry code', 'industry'],
-  ['State or union territory', 'state'],
-  ['Incorporation year', 'year'],
-  ['Company type', 'companyType'],
-  ['Registration or LLP identifier', 'registration'],
-] as const;
-
-function Details({ row }: { row: ValidationResult }) {
-  return (
-    <details className="details">
-      <summary aria-label={'Details for line ' + row.line}>
-        Details{row.errors.length > 0 && ' (' + row.errors.length + ')'}
-      </summary>
-      <dl className="definition">
-        <dt>Original input</dt>
-        <dd className="original">
-          <bdi>{row.original}</bdi>
-        </dd>
-        {fields.map(([title, key]) => (
-          <div key={key}>
-            <dt>{title}</dt>
-            <dd>
-              <bdi>{row.details[key]}</bdi>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {row.normalizedChanged && <p>Normalised ASCII letter case or surrounding spaces and tabs.</p>}
-      {row.duplicateOf !== null && <p>Duplicate of line {row.duplicateOf}.</p>}
-      {row.errors.length > 0 && (
-        <>
-          <strong>Errors</strong>
-          <ul>
-            {row.errors.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {row.warnings.length > 0 && (
-        <>
-          <strong>Warnings</strong>
-          <ul>
-            {row.warnings.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        </>
-      )}
-    </details>
-  );
-}
+const emptyBatch: readonly ValidationResult[] = [];
 
 export default function App() {
   const [input, setInput] = useState('');
@@ -93,6 +41,9 @@ export default function App() {
 
   function updateInput(value: string) {
     inputVersion.current += 1;
+    setRows(null);
+    setNotice('');
+    setValidationNotice('');
     if (value.length > MAX_INPUT_LENGTH) {
       setError(
         'Use at most 100,000 characters. Split the remaining identifiers into another batch.',
@@ -100,10 +51,7 @@ export default function App() {
       return false;
     }
     setInput(value);
-    setRows(null);
     setError('');
-    setNotice('');
-    setValidationNotice('');
     return true;
   }
 
@@ -120,11 +68,13 @@ export default function App() {
   }
 
   async function copy(value: string) {
+    const version = inputVersion.current;
     try {
       await navigator.clipboard.writeText(value);
-      setNotice('Identifier copied.');
+      if (version === inputVersion.current) setNotice('Identifier copied.');
     } catch {
-      setNotice('Clipboard access is unavailable. Select the text and copy it manually.');
+      if (version === inputVersion.current)
+        setNotice('Clipboard access is unavailable. Select the text and copy it manually.');
     }
   }
 
@@ -147,39 +97,48 @@ export default function App() {
       if (version === inputVersion.current && updateInput(text))
         setNotice('File imported. Choose Validate to check the identifiers.');
     } catch (issue) {
-      if (version === inputVersion.current)
+      if (version === inputVersion.current) {
+        setRows(null);
+        setNotice('');
+        setValidationNotice('');
         setError(issue instanceof Error ? issue.message : 'Could not read this file.');
+      }
     }
   }
 
-  const batch = rows ?? [];
-  const valid = batch.filter((row) => row.valid).length;
+  const batch = rows ?? emptyBatch;
+  const totals = useMemo(() => summarizeResults(batch), [batch]);
   const metrics = [
-    ['Total', batch.length],
-    ['Valid formats', valid],
-    ['Invalid formats', batch.length - valid],
-    ['Companies', batch.filter((row) => row.kind === 'CIN').length],
-    ['LLPs', batch.filter((row) => row.kind === 'LLPIN').length],
-    ['Duplicates', batch.filter((row) => row.duplicateOf !== null).length],
+    ['Total', totals.total],
+    ['Recognised formats', totals.recognised],
+    ['Verify codes', totals.review],
+    ['Invalid formats', totals.invalid],
+    ['Companies', totals.companies],
+    ['LLPs', totals.llps],
+    ['Duplicates', totals.duplicates],
   ] as const;
-  const query = search.trim().toLowerCase();
-  const filtered = batch.filter((row) => {
-    const matchesFilter =
-      filter === 'all' ||
-      (filter === 'valid' && row.valid) ||
-      (filter === 'invalid' && !row.valid) ||
-      (filter === 'duplicates' && row.duplicateOf !== null) ||
-      filter === row.kind;
-    return (
-      matchesFilter &&
-      [row.normalized, row.original, ...Object.values(row.details)].some((value) =>
-        value.toLowerCase().includes(query),
-      )
-    );
-  });
-  if (sort === 'identifier')
-    filtered.sort((a, b) => a.normalized.localeCompare(b.normalized, 'en-IN'));
-  if (sort === 'invalid') filtered.sort((a, b) => Number(a.valid) - Number(b.valid));
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const matches = batch.filter((row) => {
+      const matchesFilter =
+        filter === 'all' ||
+        filter === row.category ||
+        (filter === 'invalid' && !row.valid) ||
+        (filter === 'duplicates' && row.duplicateOf !== null) ||
+        filter === row.kind;
+      return (
+        matchesFilter &&
+        (!query ||
+          [row.normalized, row.original, row.kind, ...Object.values(row.details)].some((value) =>
+            value.toLowerCase().includes(query),
+          ))
+      );
+    });
+    if (sort === 'identifier')
+      matches.sort((a, b) => a.normalized.localeCompare(b.normalized, 'en-IN'));
+    if (sort === 'invalid') matches.sort((a, b) => Number(a.valid) - Number(b.valid));
+    return matches;
+  }, [batch, filter, search, sort]);
   const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
   return (
@@ -210,8 +169,9 @@ export default function App() {
           <div className="scope">
             <ShieldCheck size={19} aria-hidden="true" />
             <span>
-              <strong>Format validation only.</strong> Use MCA master data to verify an entity’s
-              existence or current status.
+              <strong>Format validation only.</strong> Use{' '}
+              <a href={MCA_MASTER_DATA}>MCA master data</a> to verify existence, current status or
+              unfamiliar codes.
             </span>
           </div>
         </section>
@@ -228,7 +188,7 @@ export default function App() {
             </h2>
             <label htmlFor="identifiers">CINs and LLPINs</label>
             <p className="muted hint" id="input-hint">
-              One identifier per line. You can mix both formats.
+              Enter one CIN or LLPIN per line, or import a UTF-8 TXT or CSV file.
             </p>
             <textarea
               id="identifiers"
@@ -243,7 +203,7 @@ export default function App() {
             />
             <div className="input-meta">
               <span>{countIdentifiers(input).toLocaleString('en-IN')} identifiers</span>
-              <span>Up to 1,000 per batch</span>
+              <span>1,000 identifiers per batch</span>
             </div>
             {error && (
               <p id="input-error" className="error" role="alert">
@@ -259,7 +219,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  if (updateInput(sample)) setNotice('Synthetic samples loaded.');
+                  if (updateInput(sample)) setNotice('Assignment examples and test inputs loaded.');
                 }}
               >
                 Load samples
@@ -286,7 +246,8 @@ export default function App() {
               </button>
             </div>
             <p className="privacy">
-              <LockKeyhole size={15} aria-hidden="true" /> Identifiers stay in your browser.
+              <LockKeyhole size={15} aria-hidden="true" /> Identifiers stay in this browser tab and
+              clear on reload.
             </p>
           </form>
           <FormatGuide />
@@ -319,6 +280,12 @@ export default function App() {
               </div>
             ))}
           </dl>
+          {rows && (
+            <p className="result-explanation">
+              Exports include the entire batch. Invalid totals include unknown types. LLPINs omit
+              listing, state and year.
+            </p>
+          )}
           {!rows ? (
             <div className="empty panel">
               <FileCheck2 size={28} aria-hidden="true" />
@@ -352,7 +319,9 @@ export default function App() {
                     }}
                   >
                     <option value="all">All results</option>
-                    <option value="valid">Valid formats</option>
+                    <option value="recognised">Recognised formats</option>
+                    <option value="review">Verify codes</option>
+                    <option value="unknown">Unknown identifier type</option>
                     <option value="invalid">Invalid formats</option>
                     <option value="CIN">Companies</option>
                     <option value="LLPIN">LLPs</option>
@@ -378,53 +347,7 @@ export default function App() {
                 <p className="empty">No results match your search and filter.</p>
               ) : (
                 <>
-                  <table className="result-table">
-                    <caption className="sr-only">Identifier validation results</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Line</th>
-                        <th scope="col">Normalised identifier</th>
-                        <th scope="col">Format</th>
-                        <th scope="col">Classification</th>
-                        <th scope="col">Details</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visible.map((row) => (
-                        <tr key={row.line}>
-                          <td data-label="Line">{row.line}</td>
-                          <td data-label="Identifier">
-                            <div className="identifier">
-                              <bdi>{row.normalized}</bdi>
-                              <button
-                                type="button"
-                                className="icon-button"
-                                aria-label={'Copy identifier on line ' + row.line}
-                                onClick={() => void copy(row.normalized)}
-                              >
-                                <Copy size={15} aria-hidden="true" />
-                              </button>
-                            </div>
-                          </td>
-                          <td data-label="Format">
-                            <span className={row.valid ? 'badge good' : 'badge bad'}>
-                              {row.valid ? 'Valid format' : 'Invalid format'}
-                            </span>
-                          </td>
-                          <td data-label="Classification">
-                            {row.kind === 'CIN'
-                              ? 'Company · CIN'
-                              : row.kind === 'LLPIN'
-                                ? 'LLP · LLPIN'
-                                : 'Unknown'}
-                          </td>
-                          <td>
-                            <Details row={row} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <ResultsTable rows={visible} copy={copy} />
                   <div className="pagination">
                     <span aria-live="polite">
                       {page * pageSize + 1}–{Math.min((page + 1) * pageSize, filtered.length)} of{' '}
@@ -451,9 +374,7 @@ export default function App() {
       </main>
       <footer className="wrap footer">
         <span>FileSure internship assignment demonstration</span>
-        <a href="https://www.mca.gov.in/content/mca/global/en/mca/master-data/MDS.html">
-          MCA master data
-        </a>
+        <a href={MCA_MASTER_DATA}>MCA master data</a>
       </footer>
     </>
   );

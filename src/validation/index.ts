@@ -5,6 +5,16 @@ export const MAX_INPUT_LENGTH = 100_000;
 const missing = '—';
 const notEncoded = 'Not encoded in LLPIN';
 const linesOf = (input: string) => input.split(/\r\n|\n|\r/);
+const hasInput = (line: string) => /[^ \t]/.test(line);
+const formatControls = /\p{Cf}/u;
+
+export type ValidationCategory = 'recognised' | 'review' | 'invalid' | 'unknown';
+export const categoryLabels = {
+  recognised: 'Valid format',
+  review: 'Valid structure · Verify codes',
+  invalid: 'Invalid format',
+  unknown: 'Unknown identifier type',
+} satisfies Record<ValidationCategory, string>;
 
 export interface ValidationResult {
   line: number;
@@ -12,8 +22,10 @@ export interface ValidationResult {
   normalized: string;
   kind: 'CIN' | 'LLPIN' | 'Unknown';
   valid: boolean;
+  category: ValidationCategory;
   errors: string[];
   warnings: string[];
+  unrecognisedCodes: string[];
   normalizedChanged: boolean;
   duplicateOf: number | null;
   details: Record<
@@ -23,17 +35,22 @@ export interface ValidationResult {
 }
 
 export function countIdentifiers(input: string) {
-  return linesOf(input).filter((line) => line.trim()).length;
+  return linesOf(input).filter(hasInput).length;
 }
 
 function classify(id: string): ValidationResult['kind'] {
-  if (id.length === 21 || /^[A-Z][0-9]{3,}/.test(id)) return 'CIN';
-  if (id.length === 8 || /^[A-Z]{3}[\d\s-]/.test(id)) return 'LLPIN';
+  if (/^[A-Z][0-9]{3}/.test(id) || (id.length === 21 && /^[A-Z][0-9]/.test(id))) return 'CIN';
+  if (
+    /^[A-Z]{3}[\d\s-]/.test(id) ||
+    /^[A-Z]{2}[A-Z0-9]-/.test(id) ||
+    /^[A-Z]{3}[^\r\n]{0,3}[0-9]{4}$/u.test(id)
+  )
+    return 'LLPIN';
   return 'Unknown';
 }
 
 function decodeCin(row: ValidationResult, currentYear: number) {
-  const { normalized: id, details, errors, warnings } = row;
+  const { normalized: id, details, errors, warnings, unrecognisedCodes } = row;
   const [listing, industry, state, year, type, registration] = [
     id.slice(0, 1),
     id.slice(1, 6),
@@ -54,8 +71,9 @@ function decodeCin(row: ValidationResult, currentYear: number) {
     errors.push('Characters 7–8 must contain two state or territory letters.');
   else if (!states[state]) {
     details.state = state;
+    unrecognisedCodes.push('State code ' + state);
     warnings.push(
-      'Unrecognised state code ' + state + '. Check the identifier against MCA records.',
+      'Unrecognised state code ' + state + ' at characters 7–8. Verify it in MCA master data.',
     );
   } else {
     details.state = states[state];
@@ -70,8 +88,9 @@ function decodeCin(row: ValidationResult, currentYear: number) {
     errors.push('Characters 13–15 must contain three company-type letters.');
   else if (!companyTypes[type]) {
     details.companyType = type;
+    unrecognisedCodes.push('Company type ' + type);
     warnings.push(
-      'Unrecognised company type ' + type + '. Check the identifier against MCA records.',
+      'Unrecognised company type ' + type + ' at characters 13–15. Verify it in MCA master data.',
     );
   } else details.companyType = companyTypes[type];
   if (/^[0-9]{6}$/.test(registration)) details.registration = registration;
@@ -115,14 +134,14 @@ export function validateBatch(
   if (input.length > MAX_INPUT_LENGTH)
     return { results: [], error: 'Use at most 100,000 characters per batch.' };
   const lines = linesOf(input);
-  const count = lines.filter((line) => line.trim()).length;
+  const count = lines.filter(hasInput).length;
   if (count === 0) return { results: [], error: 'Enter at least one identifier, one per line.' };
   if (count > MAX_LINES) return { results: [], error: 'Use at most 1,000 identifiers per batch.' };
 
   const firstLines = new Map<string, number>();
   const results: ValidationResult[] = [];
   for (const [offset, original] of lines.entries()) {
-    if (!original.trim()) continue;
+    if (!hasInput(original)) continue;
     // Only trim ASCII separators and uppercase ASCII letters, preserving Unicode for diagnosis.
     const normalized = original
       .replace(/^[ \t]+|[ \t]+$/g, '')
@@ -135,8 +154,10 @@ export function validateBatch(
       kind,
       line,
       valid: false,
+      category: 'unknown',
       errors: [],
       warnings: [],
+      unrecognisedCodes: [],
       normalizedChanged: original !== normalized,
       duplicateOf: firstLines.get(normalized) ?? null,
       details: {
@@ -149,9 +170,17 @@ export function validateBatch(
       },
     };
     if (row.duplicateOf === null) firstLines.set(normalized, line);
-    if (/[\u0080-\u{10ffff}]/u.test(normalized))
+    if (formatControls.test(normalized))
+      row.errors.push(
+        'Remove invisible format characters, such as zero-width or bidirectional marks.',
+      );
+    else if (/[\u0080-\u{10ffff}]/u.test(normalized))
       row.errors.push(
         'Use plain ASCII letters, digits and the LLPIN hyphen. Check for look-alike Unicode characters.',
+      );
+    if (normalized.includes('\u00a0'))
+      row.errors.push(
+        'Remove the nonbreaking space. The checker only trims ordinary spaces and tabs.',
       );
     if (/\s/.test(normalized)) row.errors.push('Remove whitespace inside the identifier.');
     if (/[^A-Z0-9\s-]/.test(normalized))
@@ -161,7 +190,32 @@ export function validateBatch(
     else
       row.errors.push('Use a 21-character CIN or an eight-character LLPIN in the form AAA-0000.');
     row.valid = row.errors.length === 0;
+    if (row.valid) row.category = row.unrecognisedCodes.length ? 'review' : 'recognised';
+    else if (kind !== 'Unknown') row.category = 'invalid';
     results.push(row);
   }
   return { results, error: null };
+}
+
+export function summarizeResults(rows: readonly ValidationResult[]) {
+  const totals = {
+    total: rows.length,
+    valid: 0,
+    recognised: 0,
+    review: 0,
+    invalid: 0,
+    unknown: 0,
+    companies: 0,
+    llps: 0,
+    duplicates: 0,
+  };
+  for (const row of rows) {
+    if (row.valid) totals.valid++;
+    else totals.invalid++;
+    if (row.category !== 'invalid') totals[row.category]++;
+    if (row.kind === 'CIN') totals.companies++;
+    if (row.kind === 'LLPIN') totals.llps++;
+    if (row.duplicateOf !== null) totals.duplicates++;
+  }
+  return totals;
 }
