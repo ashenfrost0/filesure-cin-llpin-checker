@@ -1,7 +1,9 @@
 import {
+  categoryLabels,
   countIdentifiers,
   MAX_INPUT_LENGTH,
   MAX_LINES,
+  summarizeResults,
   type ValidationResult,
 } from '../validation';
 
@@ -11,7 +13,7 @@ const csvHeaders = [
   'Original input',
   'Normalised identifier',
   'Classification',
-  'Format',
+  'Validation category',
   'Listing',
   'Industry code',
   'State or union territory',
@@ -29,7 +31,12 @@ const textPrefix = 'Text: ';
 // Escape the prefix itself so a full results CSV can be imported losslessly.
 function csvCell(value: string | number): string {
   let text = String(value);
-  if (/^\s*[=+@\-＝＋＠－]|^\s*[\t\r\n]|^0\d/.test(text) || text.startsWith(textPrefix)) {
+  const significant = text.replace(/^[\s\p{Cc}\p{Cf}]+/u, '');
+  if (
+    /^[=+@＝＋＠－-]|^0\d/.test(significant) ||
+    /^[\s\p{Cf}]*\p{Cc}/u.test(text) ||
+    text.startsWith(textPrefix)
+  ) {
     text = textPrefix + text;
   }
   return '"' + text.replaceAll('"', '""') + '"';
@@ -41,7 +48,7 @@ export function createCsv(rows: readonly ValidationResult[]): string {
     row.original,
     row.normalized,
     row.kind,
-    row.valid ? 'Valid' : 'Invalid',
+    categoryLabels[row.category],
     row.details.listing,
     row.details.industry,
     row.details.state,
@@ -65,14 +72,7 @@ export function createReport(rows: readonly ValidationResult[]): string {
       generatedAt: new Date().toISOString(),
       scope:
         'Local format validation only. Company or LLP existence and current status require an MCA registry lookup.',
-      summary: {
-        total: rows.length,
-        valid: rows.filter((row) => row.valid).length,
-        invalid: rows.filter((row) => !row.valid).length,
-        companies: rows.filter((row) => row.kind === 'CIN').length,
-        llps: rows.filter((row) => row.kind === 'LLPIN').length,
-        duplicates: rows.filter((row) => row.duplicateOf !== null).length,
-      },
+      summary: summarizeResults(rows),
       results: rows,
     },
     null,
@@ -154,8 +154,12 @@ function readCsv(text: string): string {
       const matches = names.flatMap((name, index) => (supported.includes(name) ? [index] : []));
       if (matches.length > 1) throw new Error('Use a single identifier column in the CSV header.');
       if (matches.length) {
-        column = matches[0]!;
-        ownExport = columns === csvHeaders.length && csvHeaders.every((name, i) => name === row[i]);
+        column = matches[0] ?? 0;
+        ownExport =
+          columns === csvHeaders.length &&
+          csvHeaders.every(
+            (name, i) => name === row[i] || (name === 'Validation category' && row[i] === 'Format'),
+          );
         continue;
       }
       if (columns !== 1)

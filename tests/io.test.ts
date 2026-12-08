@@ -105,6 +105,9 @@ describe('results exports', () => {
       '＋0',
       '－0',
       '00001',
+      '\u200B=1',
+      '\uFEFF+1',
+      ' \u0000plain',
     ]) {
       const csv = createCsv(validateBatch(source).results);
       expect(csv).toContain('"Text: ' + source + '"');
@@ -117,6 +120,22 @@ describe('results exports', () => {
     const input = [syntheticCIN, ' aaa-0123 ', '=1', 'Text: =2', '"x,y"', '-1'].join('\n');
     const csv = createCsv(validateBatch(input).results);
     expect(await importIdentifiers(file(csv))).toBe(input);
+    const previousHeader = csv.replace('"Validation category"', '"Format"');
+    expect(await importIdentifiers(file(previousHeader))).toBe(input);
+  });
+
+  it('writes the same uncertainty status in CSV and JSON', () => {
+    const rows = validateBatch('U62010ZZ2021XYZ123456\nU62010KA2021PTC123456\nunknown').results;
+    const csv = createCsv(rows);
+    expect(csv).toContain('"Validation category"');
+    expect(csv).toContain('"Valid structure · Verify codes"');
+    expect(csv).toContain('"Unknown identifier type"');
+    expect(JSON.parse(createReport(rows)).summary).toMatchObject({
+      recognised: 1,
+      review: 1,
+      invalid: 1,
+      unknown: 1,
+    });
   });
 
   it('exports JSON with the scope, original lines, details, counts and duplicates', () => {

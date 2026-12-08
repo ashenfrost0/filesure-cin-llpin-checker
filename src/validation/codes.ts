@@ -10,7 +10,6 @@ export const states: Readonly<Record<string, string>> = {
   DD: 'Daman and Diu',
   DL: 'Delhi',
   DN: 'Dadra and Nagar Haveli',
-  DH: 'Dadra and Nagar Haveli and Daman and Diu',
   GA: 'Goa',
   GJ: 'Gujarat',
   HR: 'Haryana',
@@ -34,6 +33,7 @@ export const states: Readonly<Record<string, string>> = {
   RJ: 'Rajasthan',
   SK: 'Sikkim',
   TN: 'Tamil Nadu',
+  TZ: 'Tamil Nadu',
   TG: 'Telangana',
   TS: 'Telangana',
   TR: 'Tripura',
@@ -43,7 +43,7 @@ export const states: Readonly<Record<string, string>> = {
   WB: 'West Bengal',
 };
 
-export const historical = new Set(['CT', 'DD', 'DN', 'OR', 'TG', 'UR']);
+export const historical = new Set(['CT', 'DD', 'DN', 'OR', 'TG', 'TZ', 'UR']);
 export const companyTypes: Readonly<Record<string, string>> = {
   PTC: 'Private limited company',
   PLC: 'Public limited company',
@@ -52,7 +52,7 @@ export const companyTypes: Readonly<Record<string, string>> = {
   GOI: 'Central Government company',
   SGC: 'State Government company',
   NPL: 'Not-for-profit company',
-  FTC: 'Subsidiary of a foreign company',
+  FTC: 'Private limited foreign company incorporated in India',
   FLC: 'Public limited foreign company incorporated in India',
   ULL: 'Public unlimited company',
   ULT: 'Private unlimited company',

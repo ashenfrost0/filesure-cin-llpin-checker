@@ -1,0 +1,9 @@
+# Security and privacy
+
+Validation, file decoding and exports run within the browser tab. Page reload clears the editor. React renders identifier strings as text and bidirectional isolation bounds their direction within each cell. Files are limited to 1 MiB, decoded as UTF-8 and parsed only as text. Batches are capped at 1,000 identifiers and 100,000 UTF-16 code units. Rejected pastes and imports clear stale results while preserving the existing editor text.
+
+CSV cells are quoted, embedded quotes doubled, and potentially interpreted scalar cells prefixed with visible `Text: `. Detection includes starters after whitespace or invisible control characters, leading control characters and full-width formula starters. JSON is the best choice for preserving original characters. Spreadsheet handling varies across applications and reprocessing steps. [OWASP CSV Injection](https://community.owasp.org/attacks/CSV_Injection) · [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180)
+
+The production CSP permits same-origin scripts, stylesheet, fonts and images. It blocks outbound connections, form submission, objects and changes to the base URL. The official MCA link is an explicit navigation without identifier parameters. The site asks the browser for clipboard permissions only after a button action. GitHub Pages controls server headers. A meta CSP cannot enforce `frame-ancestors`, so clickjacking protection would require hosting that supplies a response header.
+
+CI pins actions to reviewed commit SHAs, uses read-only contents permission by default, and gives Pages and OIDC permission only to deployment. It runs the lockfile-based npm dependency audit. This is an application security review and targeted automated regression suite. [GitHub secure use reference](https://docs.github.com/en/actions/reference/security/secure-use)

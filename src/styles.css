@@ -352,7 +352,7 @@ textarea::placeholder {
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.56rem;
   margin: 0 0 0.85rem;
 }
@@ -363,7 +363,7 @@ textarea::placeholder {
   padding: 0.65rem 0.75rem;
 }
 .metrics dt {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 650;
   color: var(--muted);
 }
@@ -437,16 +437,42 @@ select {
   background: #f4eff8;
 }
 .result-table th:first-child {
-  width: 6%;
+  width: 23%;
 }
 .result-table th:nth-child(2) {
-  width: 29%;
+  width: 17%;
 }
 .result-table th:nth-child(3) {
-  width: 14%;
+  width: 16%;
 }
 .result-table th:nth-child(4) {
-  width: 15%;
+  width: 9%;
+}
+.result-table th:nth-child(5) {
+  width: 12%;
+}
+.result-table th:nth-child(6) {
+  width: 6%;
+}
+.result-table th:nth-child(7) {
+  width: 17%;
+}
+.result-table tbody tr:nth-child(even) {
+  background: #fbfafe;
+}
+.result-muted,
+.result-explanation {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.result-explanation {
+  margin: 0 0 0.8rem;
+}
+.result-note {
+  margin-top: 0.3rem;
+}
+.card-label {
+  display: none;
 }
 .identifier {
   display: flex;
@@ -459,18 +485,29 @@ select {
   min-width: 44px;
 }
 .badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.3rem;
   font-weight: 680;
   padding: 0.19rem 0.49rem;
   border-radius: 6px;
 }
-.good {
+.badge svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+.recognised {
   background: #eaf5ee;
   color: #28583d;
 }
-.bad {
+.invalid,
+.unknown {
   background: #fcecec;
   color: #8a2d3b;
+}
+.review {
+  background: #fff1cc;
+  color: #694400;
 }
 .details summary {
   cursor: pointer;
@@ -544,7 +581,7 @@ select {
     justify-content: space-between;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 880px) {
   .metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -553,20 +590,32 @@ select {
     display: block;
   }
   .result-table thead {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  .result-table tr {
-    display: block;
+  .result-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem 0.8rem;
     border-top: 1px solid var(--line);
-    padding: 0.55rem 0.85rem;
+    padding: 0.85rem;
   }
   .result-table td {
     display: block;
     border: 0;
     padding: 0.18rem 0;
   }
-  .result-table td[data-label]::before {
-    content: attr(data-label);
+  .result-id,
+  .result-status,
+  .result-entity,
+  .result-details {
+    grid-column: 1 / -1;
+  }
+  .card-label {
     display: block;
     font-size: 0.75rem;
     font-weight: 680;
@@ -579,13 +628,23 @@ select {
     padding: 0.9rem;
   }
   .brand small {
-    display: none;
+    display: inline;
+  }
+  .brand,
+  .top-link {
+    gap: 0.4rem;
+  }
+  .brand small {
+    padding-left: 0.4rem;
   }
   .input-panel .primary {
     margin-left: 0;
   }
   .metrics > div {
     padding: 0.45rem;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .input-meta {
     gap: 0.4rem;
